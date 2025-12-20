@@ -1,7 +1,7 @@
 # jonckheere-test
 
 [![PyPI version](https://badge.fury.io/py/jonckheere-test.svg)](https://pypi.org/project/jonckheere-test/)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 A Python implementation of the **Jonckheere-Terpstra test** for ordered alternatives in k independent samples.
@@ -177,7 +177,7 @@ where $U_{ij}$ counts the number of times an observation from group $i$ is less 
 
 ## Dependencies
 
-- Python ≥ 3.10
+- Python ≥ 3.9
 - NumPy ≥ 1.21
 - SciPy ≥ 1.7
 
