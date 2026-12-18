@@ -23,25 +23,35 @@ class JonckheereResult:
     z_score: float | None = None
 
 
+def _mann_whitney_counts(na: int, nb: int) -> np.ndarray:
+    """Count binary rank labelings by the number of A-before-B pairs."""
+    # The exact path caps n at 100; even 100! fits in float64 range.
+    if na > nb:
+        na, nb = nb, na  # Reverse the ranks and exchange the labels.
+    row = [np.array([1], dtype=np.float64) for _ in range(na + 1)]
+
+    for b in range(1, nb + 1):
+        for a in range(1, na + 1):
+            # Appending A adds zero pairs; appending B adds a pairs.
+            end_a, end_b = row[a - 1], row[a]
+            counts = np.zeros(a * b + 1, dtype=np.float64)
+            counts[: len(end_a)] += end_a
+            counts[a:] += end_b
+            row[a] = counts
+    return row[na]
+
+
 def _jtpdf(group_sizes: np.ndarray) -> np.ndarray:
-    """Compute exact PDF of JT statistic via convolution."""
-    ng = len(group_sizes)
-    cgsize = np.cumsum(group_sizes[::-1])[::-1]
-    max_sum = int(np.sum(group_sizes[:-1] * cgsize[1:])) + 1
-
-    pdf = np.array([1.0])
-    for i in range(ng - 1):
-        na, nb = int(group_sizes[i]), int(cgsize[i + 1])
-        single = np.ones(nb + 1)
-        mw_pdf = single.copy()
-        for _ in range(na - 1):
-            mw_pdf = np.convolve(mw_pdf, single)
-        mw_pdf /= mw_pdf.sum()
-        pdf = np.convolve(pdf, mw_pdf)
-
-    result = np.zeros(max_sum)
-    result[: len(pdf)] = pdf[:max_sum]
-    return result / result.sum()
+    """Compute the exact null mass over uniformly shuffled rank labels."""
+    remaining = np.cumsum(group_sizes[::-1])[::-1]
+    counts = np.array([1], dtype=np.float64)
+    for i, size in enumerate(group_sizes[:-1]):
+        # Choosing this group's positions and ordering the remaining labels
+        # are independent under the null; their pair counts add.
+        counts = np.convolve(
+            counts, _mann_whitney_counts(int(size), int(remaining[i + 1]))
+        )
+    return counts / counts.sum()
 
 
 def _compute_jt(
@@ -227,7 +237,7 @@ def jonckheere_test(
             pdf = _jtpdf(group_sizes)
             jt_int = int(jt_stat)
             d_pval = np.sum(pdf[: jt_int + 1])
-            i_pval = 1 - np.sum(pdf[:jt_int])
+            i_pval = np.sum(pdf[jt_int:])
 
             if alternative == "two-sided":
                 p_value = 2 * min(i_pval, d_pval, 0.5)
