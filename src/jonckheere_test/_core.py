@@ -25,16 +25,16 @@ class JonckheereResult:
 
 def _mann_whitney_counts(na: int, nb: int) -> np.ndarray:
     """Count binary rank labelings by the number of A-before-B pairs."""
-    # Use Python integers: even C(100, 50) exceeds int64.
+    # The exact path caps n at 100; even 100! fits in float64 range.
     if na > nb:
         na, nb = nb, na  # Reverse the ranks and exchange the labels.
-    row = [np.array([1], dtype=object) for _ in range(na + 1)]
+    row = [np.array([1], dtype=np.float64) for _ in range(na + 1)]
 
     for b in range(1, nb + 1):
         for a in range(1, na + 1):
             # Appending A adds zero pairs; appending B adds a pairs.
             end_a, end_b = row[a - 1], row[a]
-            counts = np.zeros(a * b + 1, dtype=object)
+            counts = np.zeros(a * b + 1, dtype=np.float64)
             counts[: len(end_a)] += end_a
             counts[a:] += end_b
             row[a] = counts
@@ -44,14 +44,14 @@ def _mann_whitney_counts(na: int, nb: int) -> np.ndarray:
 def _jtpdf(group_sizes: np.ndarray) -> np.ndarray:
     """Compute the exact null mass over uniformly shuffled rank labels."""
     remaining = np.cumsum(group_sizes[::-1])[::-1]
-    counts = np.array([1], dtype=object)
+    counts = np.array([1], dtype=np.float64)
     for i, size in enumerate(group_sizes[:-1]):
         # Choosing this group's positions and ordering the remaining labels
         # are independent under the null; their pair counts add.
         counts = np.convolve(
             counts, _mann_whitney_counts(int(size), int(remaining[i + 1]))
         )
-    return np.asarray(counts / counts.sum(), dtype=float)
+    return counts / counts.sum()
 
 
 def _compute_jt(
