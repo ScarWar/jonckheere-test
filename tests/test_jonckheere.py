@@ -1,5 +1,9 @@
+from itertools import permutations
+from math import comb
+
 import numpy as np
 import pytest
+from scipy.stats import mannwhitneyu
 
 from jonckheere_test import jonckheere_test
 
@@ -82,3 +86,59 @@ class TestJonckheereTerpstra:
 
         with pytest.raises(ValueError):
             jonckheere_test([1, 2, 3], [1, 1, 1])  # Single group
+
+
+@pytest.mark.parametrize("method", [None, "exact"])
+def test_exact_increasing_three_per_group(method):
+    result = jonckheere_test(
+        [1, 2, 3, 4, 5, 6],
+        [0, 0, 0, 1, 1, 1],
+        alternative="increasing",
+        method=method,
+    )
+    assert result.method == "exact"
+    assert result.statistic == 9
+    assert result.p_value == pytest.approx(1 / 20)
+
+
+@pytest.mark.parametrize("sizes", [(2, 2), (2, 1, 2), (1, 3, 2)])
+def test_exact_tails_against_rank_label_enumeration(sizes):
+    groupings = set(permutations(np.repeat(np.arange(len(sizes)), sizes)))
+    outcomes = {}
+    for labels in groupings:
+        # Ranks are in increasing order; count pairs in increasing group order.
+        statistic = sum(a < b for i, a in enumerate(labels) for b in labels[i + 1 :])
+        outcomes.setdefault(int(statistic), []).append(labels)
+
+    for statistic, labels in outcomes.items():
+        upper = sum(len(v) for k, v in outcomes.items() if k >= statistic)
+        lower = sum(len(v) for k, v in outcomes.items() if k <= statistic)
+        upper /= len(groupings)
+        lower /= len(groupings)
+        for alternative, expected in [
+            ("increasing", upper),
+            ("decreasing", lower),
+            ("two-sided", min(1.0, 2 * min(upper, lower))),
+        ]:
+            result = jonckheere_test(
+                np.arange(sum(sizes)), labels[0], alternative=alternative, method="exact"
+            )
+            assert result.statistic == statistic
+            assert result.p_value == pytest.approx(expected)
+
+
+def test_exact_upper_tail_does_not_cancel_to_zero():
+    result = jonckheere_test(
+        np.arange(100), np.repeat([0, 1], 50), alternative="increasing", method="exact"
+    )
+    assert result.method == "exact"
+    assert result.p_value == pytest.approx(1 / comb(100, 50), abs=0)
+
+
+def test_exact_two_group_result_matches_scipy():
+    a, b = [0, 2, 5], [1, 3, 4, 6, 7]
+    result = jonckheere_test(
+        a + b, [0] * len(a) + [1] * len(b), alternative="increasing", method="exact"
+    )
+    expected = mannwhitneyu(a, b, alternative="less", method="exact").pvalue
+    assert result.p_value == pytest.approx(expected)
